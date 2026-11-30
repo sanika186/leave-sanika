@@ -13,12 +13,13 @@ enum LeaveStatus {
 }
 
 model LeaveRequest {
-  id        String      @id @default(cuid())
-  name      String
-  from      DateTime    @db.Date
-  to        DateTime    @db.Date
-  reason    String      @db.VarChar(300)
-  status    LeaveStatus @default(PENDING)
-  createdAt DateTime    @default(now())
-  decidedAt DateTime?
+  id            String      @id @default(cuid())
+  name          String
+  from          DateTime    @db.Date
+  to            DateTime    @db.Date
+  reason        String      @db.VarChar(300)
+  status        LeaveStatus @default(PENDING)
+  createdAt     DateTime    @default(now())
+  decidedAt     DateTime?
+  rejectionNote String?     @db.VarChar(200)
 }
