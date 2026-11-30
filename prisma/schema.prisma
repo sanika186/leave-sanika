@@ -1,0 +1,24 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model LeaveRequest {
+  id        String      @id @default(cuid())
+  name      String
+  from      DateTime    @db.Date
+  to        DateTime    @db.Date
+  reason    String      @db.VarChar(300)
+  status    LeaveStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+  decidedAt DateTime?
+}
