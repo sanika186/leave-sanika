@@ -4,7 +4,9 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { leaveRequestSchema } from "@/lib/schema";
+import { calculateLeaveDays, leaveRequestSchema } from "@/lib/schema";
+
+const ANNUAL_LEAVE_QUOTA = 24;
 
 export type ActionState = {
   errors?: {
@@ -65,6 +67,17 @@ export async function requestLeave(
     },
   });
 
+  // Calculate remaining leave balance
+  const approvedRequests = await prisma.leaveRequest.findMany({
+    where: { name: parsed.data.name, status: "APPROVED" },
+  });
+  const usedDays = approvedRequests.reduce(
+    (sum, r) => sum + calculateLeaveDays(r.from, r.to),
+    0
+  );
+  const remainingDays = Math.max(0, ANNUAL_LEAVE_QUOTA - usedDays);
+  const requestedDays = calculateLeaveDays(fromDate, toDate);
+
   await prisma.leaveRequest.create({
     data: {
       name: parsed.data.name,
@@ -78,11 +91,19 @@ export async function requestLeave(
   revalidatePath("/");
   revalidatePath("/approvals");
 
+  const warnings: string[] = [];
+  if (overlapping) {
+    warnings.push("These dates overlap with one of your existing pending or approved requests.");
+  }
+  if (requestedDays > remainingDays) {
+    warnings.push(
+      `This request (${requestedDays} days) exceeds your remaining leave balance (${remainingDays} days).`
+    );
+  }
+
   return {
     success: true,
-    warning: overlapping
-      ? "Note: These dates overlap with one of your existing pending or approved requests."
-      : undefined,
+    warning: warnings.length > 0 ? `Note: ${warnings.join(" ")}` : undefined,
   };
 }
 

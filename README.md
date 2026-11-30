@@ -1,4 +1,4 @@
-# **Leave Requests App**
+# **LeaveFlow — Leave Requests & Approval App**
 
 An Employee Leave Request and Manager Approval web application built with **Next.js 16**, **React 19**, **Tailwind CSS 4**, **shadcn/ui**, **Prisma 7**, **Zod 4**, and **Playwright**.
 
@@ -8,21 +8,25 @@ An Employee Leave Request and Manager Approval web application built with **Next
 
 1. **Role & Identity Switcher**
    a. Cookie-based switching between **Employee** and **Manager** views in the top header.
-   b. Saves the employee's name in a browser cookie so it does not need to be re-entered on every request.
+   b. Saves the employee's name in an HTTP cookie so it persists across page refreshes without requiring a heavy login system.
 
 2. **Employee View (`/`)**
    a. Submit leave requests with a first day, last day, and reason (1–300 characters).
-   b. Server-side validation using **Zod 4** (blocks submission if the last day is before the first day) and displays an overlap warning for existing pending or approved dates.
+   b. Server-side validation using **Zod 4** (blocks submission if the last day is before the first day) and displays warnings for overlapping leave dates or requests exceeding remaining balance.
    c. Displays personal leave history with inclusive total day counts and status badges (**Pending**, **Approved**, **Rejected**).
 
 3. **Manager View (`/approvals`)**
-   a. Protected by a server-side role check so only users in the **Manager** role can access it.
+   a. Protected by a server-side role check so only users in the **Manager** role can access the page or execute approval actions.
    b. Separates **Pending Approvals** from **Decided Requests**.
    c. **Decide Once Rule:** Requests can only be approved or rejected once while in `PENDING` status (`where: { id, status: "PENDING" }`).
 
-4. **Custom Feature — Mandatory Rejection Note**
-   a. **Problem:** Employees previously saw only a "Rejected" status without knowing the reason behind the decision.
-   b. **Solution:** Managers must provide a rejection note (1–200 characters) before rejecting a request on `/approvals`.
+4. **Custom Feature 1 — Annual Leave Balance Tracker**
+   a. **Problem:** Employees did not know how many leave days they had already used or had remaining before submitting a new request.
+   b. **Solution:** Calculates total approved leave days from PostgreSQL and displays a live summary bar (**Annual Leave Quota**, **Used (Approved)**, and **Remaining Balance**) on the Employee dashboard, along with a warning if a new request exceeds the remaining days.
+
+5. **Custom Feature 2 — Mandatory Rejection Note**
+   a. **Problem:** Employees previously saw only a "Rejected" status without knowing why their request was declined.
+   b. **Solution:** Managers must provide a short rejection note (1–200 characters) before rejecting a request on `/approvals`.
    c. **Visibility:** The note is validated on the server, saved in PostgreSQL (`rejectionNote`), and shown beneath the **Rejected** badge on both the Manager's decided table and the Employee's **My Requests** table.
 
 ---
