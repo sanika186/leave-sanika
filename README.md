@@ -1,4 +1,4 @@
-# **LeaveFlow — Leave Requests & Approval App**
+# **LeaveTrack — Leave Requests & Approval App**
 
 An Employee Leave Request and Manager Approval web application built with **Next.js 16**, **React 19**, **Tailwind CSS 4**, **shadcn/ui**, **Prisma 7**, **Zod 4**, and **Playwright**.
 
