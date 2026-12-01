@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 const initialState: ActionState = {};
 
-export function LeaveForm({ userName }: { userName: string }) {
+export function LeaveForm({ isSignedIn }: { isSignedIn: boolean }) {
   const [state, formAction, isPending] = useActionState(requestLeave, initialState);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -37,15 +37,11 @@ export function LeaveForm({ userName }: { userName: string }) {
       </div>
 
       <div className="p-6">
-        {!userName && (
-          <div className="mb-5 flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-800">
-            <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
-            <span>Please enter your name in the top header before submitting a request.</span>
+        {state.errors?.general && (
+          <div className="mb-5 flex items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            <span>{state.errors.general}</span>
           </div>
-        )}
-
-        {state.errors?.name && (
-          <p className="mb-4 text-sm text-red-600">{state.errors.name}</p>
         )}
 
         {state.warning && (
@@ -104,7 +100,7 @@ export function LeaveForm({ userName }: { userName: string }) {
 
           <Button
             type="submit"
-            disabled={isPending || !userName}
+            disabled={isPending || !isSignedIn}
             className="rounded-xl bg-indigo-600 px-5 text-white shadow-sm hover:bg-indigo-700"
           >
             <Send className="mr-2 h-4 w-4" />

@@ -1,116 +1,86 @@
-# **LeaveFlow — Leave Requests & Approval App**
+# Leave Tracker — Employee Leave & Manager Approval App
 
-An Employee Leave Request and Manager Approval web application built with **Next.js 16**, **React 19**, **Tailwind CSS 4**, **shadcn/ui**, **Prisma 7**, **Zod 4**, and **Playwright**.
-
----
-
-## **1. Key Features**
-
-1. **Role & Identity Switcher**
-   a. Cookie-based switching between **Employee** and **Manager** views in the top header.
-   b. Saves the employee's name in an HTTP cookie so it persists across page refreshes without requiring a heavy login system.
-
-2. **Employee View (`/`)**
-   a. Submit leave requests with a first day, last day, and reason (1–300 characters).
-   b. Server-side validation using **Zod 4** (blocks submission if the last day is before the first day) and displays warnings for overlapping leave dates or requests exceeding remaining balance.
-   c. Displays personal leave history with inclusive total day counts and status badges (**Pending**, **Approved**, **Rejected**).
-
-3. **Manager View (`/approvals`)**
-   a. Protected by a server-side role check so only users in the **Manager** role can access the page or execute approval actions.
-   b. Separates **Pending Approvals** from **Decided Requests**.
-   c. **Decide Once Rule:** Requests can only be approved or rejected once while in `PENDING` status (`where: { id, status: "PENDING" }`).
-
-4. **Custom Feature 1 — Annual Leave Balance Tracker**
-   a. **Problem:** Employees did not know how many leave days they had already used or had remaining before submitting a new request.
-   b. **Solution:** Calculates total approved leave days from PostgreSQL and displays a live summary bar (**Annual Leave Quota**, **Used (Approved)**, and **Remaining Balance**) on the Employee dashboard, along with a warning if a new request exceeds the remaining days.
-
-5. **Custom Feature 2 — Mandatory Rejection Note**
-   a. **Problem:** Employees previously saw only a "Rejected" status without knowing why their request was declined.
-   b. **Solution:** Managers must provide a short rejection note (1–200 characters) before rejecting a request on `/approvals`.
-   c. **Visibility:** The note is validated on the server, saved in PostgreSQL (`rejectionNote`), and shown beneath the **Rejected** badge on both the Manager's decided table and the Employee's **My Requests** table.
+An Employee Leave Request and Manager Approval web application built with **Next.js 16**, **React 19**, **Tailwind CSS**, **shadcn/ui**, **Prisma 7**, **PostgreSQL**, **Auth.js**, **Keycloak**, **Zod**, and **Playwright**.
 
 ---
 
-## **2. Tech Stack**
-
-1. **Frontend:** Next.js 16 (App Router, Server Actions), React 19, Tailwind CSS 4, shadcn/ui
-2. **Backend & ORM:** PostgreSQL (Docker), Prisma 7 (`@prisma/adapter-pg`)
-3. **Validation:** Zod 4
-4. **End-to-End Testing:** Playwright
-
----
-
-## **3. Prerequisites**
-
-1. **Node.js** (v20 or later)
-2. **Docker Desktop** (with a PostgreSQL container running)
+## 1. Key Features
+* **a. Real Authentication (Keycloak OIDC):** Users sign in via Keycloak and have their own isolated leave records tied to their Keycloak user ID (`sub`).
+* **b. Role-Based Access Control:**
+  * `employee` role users can submit leave requests, view their own request history, and track their annual leave balance.
+  * `manager` role users get access to the `/approvals` workspace to approve or reject pending requests.
+* **c. Federated Sign-Out:** Signing out clears both the Next.js session and the Keycloak SSO session so the next user is prompted to log in fresh.
+* **d. Custom Enhancements:**
+  * **Annual Leave Balance Tracker:** Tracks the 12-day annual quota, approved used days, and remaining balance.
+  * **Mandatory Rejection Note:** Managers must provide a reason when rejecting a leave request, which is stored in PostgreSQL and shown to the employee.
 
 ---
 
-## **4. Local Setup & Running the App**
-
-1. **Clone the repository**
-   a. Run the following commands in your terminal:
-      ```bash
-      git clone https://github.com
-      cd leave-sanika
-      ```
-
-2. **Install dependencies**
-   a. Install all required packages:
-      ```bash
-      npm install
-      ```
-
-3. **Start PostgreSQL and create the `leave` database**
-   a. Ensure Docker Desktop is running, start your Postgres container (`notes-db`), and create the database:
-      ```bash
-      docker start notes-db
-      docker exec -it notes-db createdb -U postgres leave
-      ```
-
-4. **Configure environment variables**
-   a. Copy `.env.example` to `.env`:
-      ```bash
-      cp .env.example .env
-      ```
-   b. Confirm `DATABASE_URL` in `.env` is set to:
-      ```env
-      DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/leave"
-      ```
-
-5. **Run database migrations and generate Prisma Client**
-   a. Apply the Prisma schema and generate types:
-      ```bash
-      npx prisma migrate dev
-      npx prisma generate
-      ```
-
-6. **Start the development server**
-   a. Launch the app locally:
-      ```bash
-      npm run dev
-      ```
-   b. Open [http://localhost:3000](http://localhost:3000) in your browser.
+## 2. Why Username & Password Sign-In?
+Using username/password authentication via a local Keycloak realm keeps the entire setup self-contained and reproducible without external OAuth providers or email delivery servers, while still providing real OpenID Connect authentication, JWT role claims, and federated logout.
 
 ---
 
-## **5. Running End-to-End Tests (Playwright)**
+## 3. Test Accounts (Realm: `leave`)
 
-1. **Run tests in headless mode (terminal)**
-   a. Execute the Playwright test suite:
-      ```bash
-      npx playwright test
-      ```
+| Username | Full Name | Role | Password |
+| :--- | :--- | :--- | :--- |
+| `riya` | Riya Sharma | `employee` | `riya123` |
+| `arjun` | Arjun Verma | `employee` | `arjun123` |
+| `meera` | Meera Nair | `manager` | `meera123` |
 
-2. **Run tests in headed mode (visible browser)**
-   a. Watch the automated Employee -> Manager -> Approval flow in Chrome:
-      ```bash
-      npx playwright test --headed
-      ```
+---
 
-3. **Open the HTML test report**
-   a. View detailed test execution results:
-      ```bash
-      npx playwright show-report
-      ```
+## 4. Local Setup Instructions
+
+### 1. Start PostgreSQL & Keycloak in Docker
+* **a. Start PostgreSQL container:**
+  ```bash
+  docker run --name notes-db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:17
+  ```
+* **b. Create the `leave` database (if not already created):**
+  ```bash
+  docker exec -it notes-db createdb -U postgres leave
+  ```
+* **c. Start Keycloak container:**
+  ```bash
+  docker run --name leave-keycloak -p 8180:8080 -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin -d quay.io/keycloak/keycloak:26.8 start-dev
+  ```
+
+### 2. Configure Keycloak Realm
+* **a. Open Keycloak Admin Console:** Go to `http://localhost:8180` and sign in with `admin` / `admin`.
+* **b. Import or Create Realm:** Create a realm named `leave` and import `keycloak/leave-realm.json` (or configure client `leave-app` with Client Authentication ON, redirect URI `http://localhost:3000/api/auth/callback/keycloak`, and realm roles `employee` and `manager`).
+* **c. Copy Client Secret:** Open **Clients -> `leave-app` -> Credentials** and copy the **Client Secret**.
+
+### 3. Configure Environment Variables
+* **a. Copy the example environment file:**
+  ```bash
+  cp .env.example .env
+  ```
+* **b. Generate Auth.js secret:**
+  ```bash
+  npx auth secret
+  ```
+* **c. Update `.env` values:** Ensure `DATABASE_URL`, `AUTH_SECRET`, `AUTH_KEYCLOAK_ID="leave-app"`, `AUTH_KEYCLOAK_SECRET`, `AUTH_KEYCLOAK_ISSUER="http://localhost:8180/realms/leave"`, and `AUTH_URL="http://localhost:3000"` are set.
+
+### 4. Install Dependencies & Apply Database Migrations
+* **a. Install Node packages:**
+  ```bash
+  npm install
+  ```
+* **b. Run Prisma migrations and generate client:**
+  ```bash
+  npx prisma migrate dev
+  npx prisma generate
+  ```
+
+### 5. Run the Application & Tests
+* **a. Start the development server:**
+  ```bash
+  npm run dev
+  ```
+* **b. Open in browser:** Visit `http://localhost:3000` and sign in using any test account from Section 3.
+* **c. Run automated Playwright end-to-end tests:**
+  ```bash
+  npx playwright test
+  ```

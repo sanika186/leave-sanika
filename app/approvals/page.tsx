@@ -1,5 +1,5 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import {
   Calendar,
   CheckCircle2,
@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react";
+import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { calculateLeaveDays } from "@/lib/schema";
 import { ApprovalActions } from "@/components/ApprovalActions";
@@ -36,18 +37,19 @@ function getInitials(name: string) {
     .slice(0, 2);
 }
 
-export default async function ApprovalsPage() {
-  const cookieStore = await cookies();
-  const role = cookieStore.get("user_role")?.value;
 
-  if (role !== "MANAGER") {
+export default async function ApprovalsPage() {
+    await connection();
+  const session = await auth();
+  const isManager = session?.user?.roles?.includes("manager") ?? false;
+
+  if (!isManager) {
     redirect("/");
   }
 
   const allRequests = await prisma.leaveRequest.findMany({
     orderBy: { createdAt: "desc" },
   });
-
   const pendingRequests = allRequests.filter((r) => r.status === "PENDING");
   const decidedRequests = allRequests.filter((r) => r.status !== "PENDING");
 
@@ -108,7 +110,7 @@ export default async function ApprovalsPage() {
                     return (
                       <TableRow
                         key={req.id}
-                        className="border-l-4 border-l-amber-400 odd:bg-white even:bg-slate-50/70 hover:bg-amber-50/30"
+                        className="border-b border-slate-100 odd:bg-white even:bg-slate-50/70 hover:bg-amber-50/30"
                       >
                         <TableCell>
                           <div className="flex items-center gap-2.5">
@@ -146,7 +148,8 @@ export default async function ApprovalsPage() {
           )}
         </div>
       </div>
-            <div className="overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-md shadow-slate-200/50">
+
+      <div className="overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-md shadow-slate-200/50">
         <div className="flex items-center justify-between border-b border-indigo-100 bg-gradient-to-r from-indigo-50 via-violet-50/70 to-slate-50 px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
@@ -178,7 +181,6 @@ export default async function ApprovalsPage() {
                       <TableRow
                         key={req.id}
                         className="border-b border-slate-100 odd:bg-white even:bg-slate-50/70 hover:bg-indigo-50/40"
-
                       >
                         <TableCell>
                           <div className="flex items-center gap-2.5">
@@ -230,8 +232,7 @@ export default async function ApprovalsPage() {
             </div>
           )}
         </div>
-      </div>
-    </div>
-  );
+     </div>
+     </div>
+ );
 }
-

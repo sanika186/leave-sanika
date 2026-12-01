@@ -1,16 +1,15 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { calculateLeaveDays, leaveRequestSchema } from "@/lib/schema";
 
-const ANNUAL_LEAVE_QUOTA = 24;
+const ANNUAL_LEAVE_QUOTA = 12;
 
 export type ActionState = {
   errors?: {
-    name?: string[];
     from?: string[];
     to?: string[];
     reason?: string[];
@@ -26,23 +25,21 @@ const rejectionNoteSchema = z
   .min(1, "Please provide a reason for rejecting this request.")
   .max(200, "Rejection note must be 200 characters or less.");
 
-export async function updateSessionCookie(role: "EMPLOYEE" | "MANAGER", name: string) {
-  const cookieStore = await cookies();
-  cookieStore.set("user_role", role, { path: "/", maxAge: 60 * 60 * 24 * 30 });
-  cookieStore.set("user_name", name.trim(), { path: "/", maxAge: 60 * 60 * 24 * 30 });
-  revalidatePath("/");
-  revalidatePath("/approvals");
-}
-
 export async function requestLeave(
   _prevState: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  const cookieStore = await cookies();
-  const name = cookieStore.get("user_name")?.value || "";
+  const session = await auth();
+  if (!session?.user?.id) {
+    return {
+      errors: { general: ["You must be signed in to submit a leave request."] },
+    };
+  }
+
+  const userId = session.user.id;
+  const userName = session.user.name || session.user.email || "Employee";
 
   const rawData = {
-    name,
     from: formData.get("from") as string,
     to: formData.get("to") as string,
     reason: formData.get("reason") as string,
@@ -60,16 +57,15 @@ export async function requestLeave(
 
   const overlapping = await prisma.leaveRequest.findFirst({
     where: {
-      name: parsed.data.name,
+      userId,
       status: { in: ["PENDING", "APPROVED"] },
       from: { lte: toDate },
       to: { gte: fromDate },
     },
   });
 
-  // Calculate remaining leave balance
   const approvedRequests = await prisma.leaveRequest.findMany({
-    where: { name: parsed.data.name, status: "APPROVED" },
+    where: { userId, status: "APPROVED" },
   });
   const usedDays = approvedRequests.reduce(
     (sum, r) => sum + calculateLeaveDays(r.from, r.to),
@@ -80,7 +76,8 @@ export async function requestLeave(
 
   await prisma.leaveRequest.create({
     data: {
-      name: parsed.data.name,
+      userId,
+      name: userName,
       from: fromDate,
       to: toDate,
       reason: parsed.data.reason,
@@ -108,10 +105,10 @@ export async function requestLeave(
 }
 
 export async function approveLeave(id: string): Promise<{ error?: string }> {
-  const cookieStore = await cookies();
-  const role = cookieStore.get("user_role")?.value;
+  const session = await auth();
+  const isManager = session?.user?.roles?.includes("manager");
 
-  if (role !== "MANAGER") {
+  if (!isManager) {
     return { error: "Only managers can approve requests." };
   }
 
@@ -136,16 +133,17 @@ export async function rejectLeave(
   id: string,
   rejectionNote: string
 ): Promise<{ error?: string }> {
-  const cookieStore = await cookies();
-  const role = cookieStore.get("user_role")?.value;
+  const session = await auth();
+  const isManager = session?.user?.roles?.includes("manager");
 
-  if (role !== "MANAGER") {
+  if (!isManager) {
     return { error: "Only managers can reject requests." };
   }
 
   const parsedNote = rejectionNoteSchema.safeParse(rejectionNote);
   if (!parsedNote.success) {
-    return { error: parsedNote.error.issues[0].message };
+    return { error: parsedNote.error.issues[0]?.message || "Invalid rejection note" };
+
   }
 
   const result = await prisma.leaveRequest.updateMany({
